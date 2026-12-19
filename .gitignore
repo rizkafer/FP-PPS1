@@ -1,0 +1,22 @@
+node_modules
+.next
+dist
+data/*.sqlite
+data/*.sqlite-shm
+data/*.sqlite-wal
+out
+coverage
+.DS_Store
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Local secrets and machine-specific config
+.env*
+!.env.example
+
+# Local database files
+/data/
+
+# Bundled desktop application binaries
+/postman/Postman.app/

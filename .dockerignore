@@ -1,0 +1,10 @@
+node_modules
+.next
+dist
+.git
+data
+postman/Postman.app
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env

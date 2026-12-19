@@ -1,0 +1,97 @@
+services:
+  migrate-data:
+    build:
+      context: .
+      dockerfile: Dockerfile.migration
+    environment:
+      UC01_DB_PATH: /legacy/uc01.sqlite
+      CAMPAIGN_DB_PATH: /campaign-data/campaign-service.sqlite
+      CONTENT_TASK_DB_PATH: /task-data/content-task-service.sqlite
+    volumes:
+      - ./data:/legacy:ro
+      - campaign-data:/campaign-data
+      - content-task-data:/task-data
+    restart: "no"
+
+  campaign-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    command: ["node", "dist/services/campaign-service/server.js"]
+    environment:
+      PORT: "4101"
+      HOST: "0.0.0.0"
+      DATA_DIR: /data
+    volumes:
+      - campaign-data:/data
+    depends_on:
+      migrate-data:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4101/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  content-task-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    command: ["node", "dist/services/content-task-service/server.js"]
+    environment:
+      PORT: "4102"
+      HOST: "0.0.0.0"
+      DATA_DIR: /data
+    volumes:
+      - content-task-data:/data
+    depends_on:
+      migrate-data:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4102/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  content-task-process-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    command: ["node", "dist/services/content-task-process-service/server.js"]
+    environment:
+      PORT: "4103"
+      HOST: "0.0.0.0"
+      CAMPAIGN_SERVICE_URL: http://campaign-service:4101
+      CONTENT_TASK_SERVICE_URL: http://content-task-service:4102
+    depends_on:
+      campaign-service:
+        condition: service_healthy
+      content-task-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4103/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    environment:
+      CAMPAIGN_SERVICE_URL: http://campaign-service:4101
+      CONTENT_TASK_SERVICE_URL: http://content-task-service:4102
+      CONTENT_TASK_PROCESS_SERVICE_URL: http://content-task-process-service:4103
+    ports:
+      - "3000:3000"
+    depends_on:
+      campaign-service:
+        condition: service_healthy
+      content-task-service:
+        condition: service_healthy
+      content-task-process-service:
+        condition: service_healthy
+
+volumes:
+  campaign-data:
+  content-task-data:

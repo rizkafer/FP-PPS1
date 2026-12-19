@@ -1,0 +1,76 @@
+{
+  "info": {
+    "name": "Rizka — UC-01 Membuat Tugas Konten",
+    "description": "Koleksi pengujian API untuk UC-01 saja. Urutan yang disarankan: daftar kampanye → buat tugas berhasil → daftar tugas → detail tugas → validasi gagal. API belum memakai autentikasi.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "campaignId", "value": "CAM-001" },
+    { "key": "taskId", "value": "TASK-104" }
+  ],
+  "item": [
+    {
+      "name": "1. Data referensi kampanye",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/campaigns",
+        "description": "Mengambil kampanye untuk pilihan pada form UC-01."
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.test('Respons berisi daftar kampanye', () => pm.expect(body.data).to.be.an('array').and.not.empty);", "if (body.data?.length) pm.environment.set('campaignId', body.data[0].campaignId);"] } }]
+    },
+    {
+      "name": "2. Buat tugas — berhasil",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"title\": \"Konten Postman UC-01\",\n  \"campaignId\": \"{{campaignId}}\",\n  \"deadline\": \"2027-12-31\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/v1/content-task-processes",
+        "description": "Mengirim data wajib judul, kampanye, dan tenggat. Status awal ditetapkan API sebagai To Do."
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 201 Created', () => pm.response.to.have.status(201));", "const body = pm.response.json();", "pm.test('Tugas dibuat dengan status To Do', () => { pm.expect(body.success).to.eql(true); pm.expect(body.data.status).to.eql('To Do'); });", "if (body.data?.taskId) pm.environment.set('taskId', body.data.taskId);"] } }]
+    },
+    {
+      "name": "3. Daftar tugas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/tasks?q=Postman",
+        "description": "Melihat daftar tugas. Filter opsional: campaignId dan q. Hapus query q untuk melihat seluruh tugas."
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.test('Respons daftar tugas valid', () => pm.expect(body.data).to.be.an('array'));", "pm.test('Metadata jumlah tersedia', () => pm.expect(body.pagination.totalItems).to.be.a('number'));"] } }]
+    },
+    {
+      "name": "4. Detail tugas yang baru dibuat",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+        "description": "Jalankan setelah request Buat tugas — berhasil agar taskId terisi otomatis."
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.test('ID detail sesuai taskId tersimpan', () => pm.expect(body.data.taskId).to.eql(pm.collectionVariables.get('taskId')));"] } }]
+    },
+    {
+      "name": "5. Buat tugas — validasi gagal",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"title\": \"\",\n  \"campaignId\": \"{{campaignId}}\",\n  \"deadline\": \"2027-12-31\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/v1/content-task-processes",
+        "description": "Memastikan field wajib yang kosong mengembalikan 422 dan pesan validasi SRS."
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 422 Unprocessable Content', () => pm.response.to.have.status(422));", "const body = pm.response.json();", "pm.test('Pesan validasi sesuai UC-01', () => pm.expect(body.message).to.eql('Silakan lengkapi semua isian form.'));", "pm.test('Error field title tersedia', () => pm.expect(body.errors.some((error) => error.field === 'title')).to.eql(true));"] } }]
+    },
+    {
+      "name": "6. Detail tugas — tidak ditemukan",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/tasks/TASK-TIDAK-ADA",
+        "description": "Memastikan ID yang tidak dikenal menghasilkan 404."
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));", "pm.test('success bernilai false', () => pm.expect(pm.response.json().success).to.eql(false));"] } }]
+    }
+  ]
+}
